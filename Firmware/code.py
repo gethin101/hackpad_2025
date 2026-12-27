@@ -1,3 +1,4 @@
+#gethin101
 import time
 import board
 import digitalio
@@ -9,12 +10,11 @@ from adafruit_hid.keycode import Keycode
 from adafruit_hid.consumer_control import ConsumerControl
 from adafruit_hid.consumer_control_code import ConsumerControlCode
 
-#assign keyboard and computer controls
+
 kbd = Keyboard(usb_hid.devices)
 cc = ConsumerControl(usb_hid.devices)
 
 
-#order the pins
 key_pins = {
     "1": board.A2,
     "2": board.A3,
@@ -29,25 +29,22 @@ key_pins = {
     "9": board.MOSI,
 }
 
-
-
 actions = {
-    "1": ("keycode", [Keycode.CONTROL, Keycode.T]),        
-    "2": ("media", ConsumerControlCode.PLAY_PAUSE),        
-    "3": ("keycode", [Keycode.WINDOWS, Keycode.L]),  
+    "1": ("keycode", [Keycode.ALT, Keycode.TAB]),
+    "2": ("media", ConsumerControlCode.PLAY_PAUSE),
+    "3": ("keycode", [Keycode.WINDOWS, Keycode.R]),
 
-    "4": ("keycode", [Keycode.CONTROL, Keycode.C]),     
-    "5": ("keycode", [Keycode.CONTROL, Keycode.V]),     
-    "6": ("keycode", [Keycode.CONTROL, Keycode.X]),     
+    "4": ("media_hold", ConsumerControlCode.VOLUME_DECREMENT),
+    "5": ("media_hold", ConsumerControlCode.VOLUME_INCREMENT),
 
-    "7": ("keycode", [Keycode.DOWN_ARROW]),               
-    "8": ("keycode", [Keycode.UP_ARROW]),               
-    "9": ("keycode", [Keycode.ENTER]),                     
+    "6": ("toggle", None),
+    "7": ("keycode", [Keycode.ALT, Keycode.TAB]),
+    "8": ("keycode", [Keycode.WINDOWS, Keycode.L]),   
+    "9": ("media", ConsumerControlCode.SCAN_NEXT_TRACK),
 }
 
 
 buttons = {}
-
 for key, pin in key_pins.items():
     btn = digitalio.DigitalInOut(pin)
     btn.direction = digitalio.Direction.INPUT
@@ -55,19 +52,22 @@ for key, pin in key_pins.items():
     buttons[key] = btn
 
 
-#main loop
+snip_mode = False
+
+# Main loop
 last_pressed = set()
 
 while True:
     pressed = set()
 
-
+ 
     for key, btn in buttons.items():
-        if not btn.value: 
+        if not btn.value:
             pressed.add(key)
 
 
     new_keys = pressed - last_pressed
+
 
     for key in new_keys:
         if key in actions:
@@ -77,6 +77,21 @@ while True:
                 kbd.send(*value)
 
             elif action_type == "media":
+                cc.send(value)
+
+            elif action_type == "toggle":
+                snip_mode = not snip_mode
+
+                if snip_mode:
+                    kbd.send(Keycode.WINDOWS, Keycode.SHIFT, Keycode.S)
+                else:
+                    kbd.send(Keycode.ESCAPE)
+
+
+    for key in pressed:
+        if key in actions:
+            action_type, value = actions[key]
+            if action_type == "media_hold":
                 cc.send(value)
 
     last_pressed = pressed
